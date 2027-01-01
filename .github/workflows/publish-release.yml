@@ -19,10 +19,33 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: UImods/Cyanide-terminus
           path: release
-      - name: Show IPA
-        run: ls -lh release
-      - name: Create release
+      - name: Make native Recent Dock script
+        run: |
+          curl -fsSL https://gist.githubusercontent.com/UImods/5bd4440b7debc21837468a1f3b74d0a0/raw/875f619548c44b53a241f5d759e0bb4f4b0c4b70/recent_dock.js -o old.js
+          python3 - <<'PY'
+          import pathlib
+          src = pathlib.Path('old.js').read_text()
+          out = []
+          for line in src.splitlines(keepends=True):
+              s = line.strip()
+              if s.startswith(('var B64=', 'function b64(', 'function nsvalueDoubles(', 'function rectOf(', 'function setFrameV(', 'function snapKids(', 'function kvcNum(', 'var fixedSet=null,timerOn=0,ticks=0;', 'function buildFixed(', 'function applyFixed()')):
+                  continue
+              if s == "kvcNum(dockView,'iconContentScale',0.672);kvcNum(userList,'iconContentScale',0.672);kvcNum(recentList,'iconContentScale',0.672);":
+                  continue
+              if s in ("var ik1=snapKids(userList),ik2=snapKids(recentList);", "for(var ii=0;ii<ik1.length;ii++)kvcNum(ik1[ii].v,'iconContentScale',0.672);", "for(var ij=0;ij<ik2.length;ij++)kvcNum(ik2[ij].v,'iconContentScale',0.672);", "var tf=nsvalueDoubles([SHRINK,0,0,SHRINK,0,0],'{CGAffineTransform=dddddd}');", "if(isPtr(tf)&&responds(platter,'transform'))msgM(platter,'setValue:forKey:',tf,ns('transform'));", "try{if(typeof setInterval==='function'){setInterval(applyFixed,50);timerOn=1;}else if(typeof setTimeout==='function'){(function loop(){applyFixed();setTimeout(loop,50);})();timerOn=2;}}catch(e){}", "say('timerOn='+timerOn+' fixed='+(fixedSet?fixedSet.length:0));"):
+                  continue
+              line = line.replace('RD-DIAG v3', 'RD-DIAG v4-native')
+              line = line.replace('var seen={},out=[],applied=0,SHRINK=0.84;', 'var seen={},out=[],applied=0;')
+              line = line.replace("RD-LATE '+apiFlags+' tm='+timerOn+' tk='+ticks+' pl='", "RD-LATE '+apiFlags+' pl='")
+              out.append(line)
+          pathlib.Path('recent_dock.js').write_text(''.join(out))
+          PY
+          echo "8f8bbe4483b5719294f03597a6eddcaa925793924dac3d525b02398d9e85db47  recent_dock.js" | sha256sum -c -
+      - name: Show release files
+        run: ls -lh release recent_dock.js
+      - name: Publish release assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create v2.0.14-duo release/Cyanide-2.0.14.ipa --repo UImods/Cyanide-terminus --title "Cyanide 2.0.14 (iPhone Duo)" --notes "Custom Cyanide 2.0.14 with native floating Dock scaling for iPhone Duo. Unsigned IPA. SHA-256 3197bb15f07b83b2166ba9b88b914c7a16ea6a6dac6e6c891970a97a2d59454c" || gh release upload v2.0.14-duo release/Cyanide-2.0.14.ipa --repo UImods/Cyanide-terminus --clobber
+          gh release create v2.0.14-duo release/Cyanide-2.0.14.ipa --repo UImods/Cyanide-terminus --title "Cyanide 2.0.14 (iPhone Duo)" --notes "Custom Cyanide 2.0.14 with native floating Dock scaling for iPhone Duo. Unsigned IPA. SHA-256 3197bb15f07b83b2166ba9b88b914c7a16ea6a6dac6e6c891970a97a2d59454c" || true
+          gh release upload v2.0.14-duo release/Cyanide-2.0.14.ipa recent_dock.js --repo UImods/Cyanide-terminus --clobber
