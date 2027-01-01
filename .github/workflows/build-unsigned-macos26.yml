@@ -1,0 +1,46 @@
+name: Build unsigned Cyanide IPA (macOS 26 fallback)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Apply iPhone Duo floating Dock scale patch
+        run: |
+          python3 - <<'PY'
+          import base64, gzip, pathlib, re
+          s = pathlib.Path('.github/workflows/build-unsigned.yml').read_text()
+          m = re.search(r'b64 = "([^"]+)"', s)
+          assert m, 'embedded patch missing'
+          pathlib.Path('/tmp/fd.patch').write_bytes(gzip.decompress(base64.b64decode(m.group(1))))
+          PY
+          git apply /tmp/fd.patch
+          grep -n "FDOCK" Cyanide/tweaks/home_layout.m
+          grep -m1 "MARKETING_VERSION" Cyanide.xcodeproj/project.pbxproj
+
+      - name: Select Xcode 26.6
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app
+          xcodebuild -version
+
+      - name: Build unsigned IPA
+        run: ./scripts/build.sh
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cyanide-2.0.14-macos26-unsigned-ipa
+          path: build/Cyanide-*.ipa
+          if-no-files-found: error
