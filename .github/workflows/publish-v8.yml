@@ -1,0 +1,48 @@
+name: Publish v8 test script
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch v7 and make v8
+        run: |
+          curl -fsSL https://github.com/UImods/Cyanide-terminus/releases/download/v2.0.14-duo/recent_dock_v7.js -o recent_dock_v8.js
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path('recent_dock_v8.js').read_text()
+          old1 = r"""var loc=try0(userList,'iconLocation');if(isPtr(loc)&&responds(recentList,'setIconLocation:'))msgM(recentList,'setIconLocation:',loc);"""
+          new1 = old1 + "\n" + r"""var icons=try0(svc,'suggestionsIconListModel');
+          function setPlaces(){if(!isPtr(icons)||!responds(icons,'setGridSize:'))return;var uF0=val(userList,'frame',80),vert=false;var mF0=String(uF0).match(/-?\d+(?:\.\d+)?/g);if(mF0&&mF0.length>=4)vert=parseFloat(mF0[3])>=parseFloat(mF0[2]);var want=vert?(1|(2<<16)):(2|(1<<16));msgM(icons,'setGridSize:',want);}
+          setPlaces();"""
+          assert old1 in s
+          s = s.replace(old1, new1)
+          old2 = r"""if(isPtr(rc)&&responds(rc,'setDelegate:'))msgM(rc,'setDelegate:',sm);"""
+          new2 = old2 + "\n" + r"""if(responds(svc,'numberOfRecents')&&responds(svc,'setValue:forKey:'))msgM(svc,'setValue:forKey:',num(2),ns('numberOfRecents'));
+          if(isPtr(rc)&&responds(rc,'setMaxDisplayItems:'))msgM(rc,'setMaxDisplayItems:',2);"""
+          assert old2 in s
+          s = s.replace(old2, new2, 1)
+          old3 = r"""if(responds(sm,'_reloadRecentsAndSuggestions'))msgM(sm,'_reloadRecentsAndSuggestions');"""
+          new3 = old3 + "\n" + r"""setPlaces();
+          if(responds(svc,'numberOfRecents')&&responds(svc,'setValue:forKey:'))msgM(svc,'setValue:forKey:',num(2),ns('numberOfRecents'));"""
+          assert old3 in s
+          s = s.replace(old3, new3, 1)
+          old4 = r"""o.push('ulay='+val(lu,'iconImageInfo',110));"""
+          new4 = r"""var si=try0(argSvc,'suggestionsIconListModel');o.push('grid=0x'+intVal(try0(si,'gridSize')).toString(16)+' rcMax='+val(try0(argSm,'recentsController'),'maxDisplayItems',10));o.push('ulay='+val(lu,'iconImageInfo',110));"""
+          assert old4 in s
+          s = s.replace(old4, new4)
+          s = s.replace('RD-DIAG v7-clean', 'RD-DIAG v8-grid2')
+          Path('recent_dock_v8.js').write_text(s)
+          PY
+          node --check recent_dock_v8.js
+          ! grep -q 'setInterval\|setTimeout' recent_dock_v8.js
+          echo "03a5d40dfd2ac8a5e2cab82ff0e35850bb41b42dfd3c3bccdeb3ff47b65e84c8  recent_dock_v8.js" | sha256sum -c -
+      - name: Upload script
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v2.0.14-duo recent_dock_v8.js --repo UImods/Cyanide-terminus --clobber
