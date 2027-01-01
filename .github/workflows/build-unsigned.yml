@@ -1,0 +1,44 @@
+name: Build unsigned Cyanide IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Apply iPhone Duo floating Dock scale patch
+        run: |
+          python3 - <<'PY'
+          import base64, gzip, pathlib
+          b64 = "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"
+          pathlib.Path('/tmp/fd.patch').write_bytes(gzip.decompress(base64.b64decode(b64)))
+          PY
+          git apply /tmp/fd.patch
+          grep -n "FDOCK" Cyanide/tweaks/home_layout.m | head -3
+          grep -m1 "MARKETING_VERSION" Cyanide.xcodeproj/project.pbxproj
+
+      - name: Select Xcode 27.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          xcodebuild -version
+
+      - name: Build unsigned IPA
+        run: ./scripts/build.sh
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cyanide-2.0.14-unsigned-ipa
+          path: build/Cyanide-*.ipa
+          if-no-files-found: error
