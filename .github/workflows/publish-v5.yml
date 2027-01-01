@@ -1,0 +1,17 @@
+name: Publish v5 test script
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Upload script
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v2.0.14-duo recent_dock_v5.js --repo UImods/Cyanide-terminus --clobber
