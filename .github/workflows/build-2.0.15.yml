@@ -1,0 +1,41 @@
+name: Build Cyanide 2.0.15
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Apply floating Dock layout scale patch
+        run: |
+          python3 - <<'PY'
+          import base64, gzip, pathlib
+          b64 = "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"
+          pathlib.Path('/tmp/fd.patch').write_bytes(gzip.decompress(base64.b64decode(b64)))
+          PY
+          git apply /tmp/fd.patch
+          grep -n "FDOCK" Cyanide/tweaks/home_layout.m | head -3
+          grep -m1 "MARKETING_VERSION" Cyanide.xcodeproj/project.pbxproj
+
+      - name: Select Xcode 27.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          xcodebuild -version
+
+      - name: Build unsigned IPA
+        run: ./scripts/build.sh
+
+      - name: Publish IPA asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -l build/Cyanide-*.ipa
+          gh release upload v2.0.14-duo build/Cyanide-*.ipa --repo UImods/Cyanide-terminus --clobber
