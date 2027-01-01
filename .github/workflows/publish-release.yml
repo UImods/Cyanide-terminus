@@ -1,9 +1,7 @@
 name: Publish IPA release
 
 on:
-  push:
-    paths:
-      - .github/workflows/publish-release.yml
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,15 +18,10 @@ jobs:
           run-id: 53062132913
           github-token: ${{ secrets.GITHUB_TOKEN }}
           repository: UImods/Cyanide-terminus
-          path: artifact
-      - name: Unpack IPA
-        run: unzip -o artifact/Cyanide-2.0.14-unsigned-ipa.zip -d release
+          path: release
+      - name: Show IPA
+        run: ls -lh release
       - name: Create release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create v2.0.14-duo release/Cyanide-2.0.14.ipa \
-            --repo UImods/Cyanide-terminus \
-            --title "Cyanide 2.0.14 (iPhone Duo)" \
-            --notes "Custom Cyanide 2.0.14 with native floating Dock scaling for iPhone Duo. Unsigned IPA. SHA-256: 3197bb15f07b83b2166ba9b88b914c7a16ea6a6dac6e6c891970a97a2d59454c" \
-            || gh release upload v2.0.14-duo release/Cyanide-2.0.14.ipa --repo UImods/Cyanide-terminus --clobber
+        run: gh release create v2.0.14-duo release/Cyanide-2.0.14.ipa --repo UImods/Cyanide-terminus --title "Cyanide 2.0.14 (iPhone Duo)" --notes "Custom Cyanide 2.0.14 with native floating Dock scaling for iPhone Duo. Unsigned IPA. SHA-256: 3197bb15f07b83b2166ba9b88b914c7a16ea6a6dac6e6c891970a97a2d59454c" || gh release upload v2.0.14-duo release/Cyanide-2.0.14.ipa --repo UImods/Cyanide-terminus --clobber
