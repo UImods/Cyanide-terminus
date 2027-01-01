@@ -1,0 +1,21 @@
+name: Publish v12 test script
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch and check v12
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/recent_dock_v12.js -o recent_dock_v12.js
+          node --check recent_dock_v12.js
+          ! grep -q 'setInterval\|setTimeout' recent_dock_v12.js
+      - name: Upload script
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v2.0.14-duo recent_dock_v12.js --repo UImods/Cyanide-terminus --clobber
