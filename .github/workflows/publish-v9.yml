@@ -1,0 +1,39 @@
+name: Publish v9 compact test script
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch v7 and make v9
+        run: |
+          curl -fsSL https://github.com/UImods/Cyanide-terminus/releases/download/v2.0.14-duo/recent_dock_v7.js -o recent_dock_v9.js
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path('recent_dock_v9.js').read_text()
+          anchor = "function val(o,k,max){"
+          helpers = "var B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';\nfunction b64(bytes){var out='',i=0;while(i<bytes.length){var b0=bytes[i++],has1=i<bytes.length,b1=has1?bytes[i++]:0;var has2=i<bytes.length,b2=has2?bytes[i++]:0;out+=B64.charAt(b0>>2)+B64.charAt(((b0&3)<<4)|(b1>>4));out+=has1?B64.charAt(((b1&15)<<2)|(b2>>6)):'=';out+=has2?B64.charAt(b2&63):'=';}return out;}\nfunction nsvalueDoubles(values,encoding){var buf=new ArrayBuffer(values.length*8),dv=new DataView(buf),bytes=[];for(var i=0;i<values.length;i++)dv.setFloat64(i*8,values[i],true);for(var j=0;j<buf.byteLength;j++)bytes.push(dv.getUint8(j));var data=msgM(msgM(cls('NSData'),'alloc'),'initWithBase64EncodedString:options:',ns(b64(bytes)),0);if(!isPtr(data))return 0;var ptr=msgM(data,'bytes');if(!isPtr(ptr))return 0;var encStr=ns(encoding),encC=msgM(encStr,'UTF8String');if(!isPtr(encC))return 0;return msgM(cls('NSValue'),'valueWithBytes:objCType:',ptr,encC);}\nfunction setStruct(v,k,vals,enc){if(!responds(v,k)||!responds(v,'setValue:forKey:'))return 0;var nv=nsvalueDoubles(vals,enc);if(!isPtr(nv))return 0;msgM(v,'setValue:forKey:',nv,ns(k));return 1;}\nfunction compactDock(dockView,userList,recentList){var ok=0;ok+=setStruct(userList,'iconSpacing',[16,8],'{CGSize=dd}');ok+=setStruct(recentList,'iconSpacing',[16,8],'{CGSize=dd}');ok+=setStruct(dockView,'paddingEdgeInsets',[8,12,8,12],'{UIEdgeInsets=dddd}');return ok;}\n"
+          assert anchor in s
+          s = s.replace(anchor, helpers + anchor, 1)
+          old2 = "if(isPtr(nv))msgM(divider,'layoutIfNeeded');\nrelayoutDock(dockView,fdc,userList,recentList,platter);\napplied++;\nreport(dockView,platter,userList,recentList,sm,svc);"
+          new2 = "if(isPtr(nv))msgM(divider,'layoutIfNeeded');\nvar ck=compactDock(dockView,userList,recentList);\nrelayoutDock(dockView,fdc,userList,recentList,platter);\nif(responds(dockView,'updateMainPlatterMetrics'))msgM(dockView,'updateMainPlatterMetrics');\nif(responds(dockView,'setNeedsLayout'))msgM(dockView,'setNeedsLayout');\nif(responds(dockView,'layoutIfNeeded'))msgM(dockView,'layoutIfNeeded');\napplied++;\nreport(dockView,platter,userList,recentList,sm,svc,ck);"
+          assert old2 in s
+          s = s.replace(old2, new2, 1)
+          old3 = "function report(dockView,platter,userList,recentList,argSm,argSvc){var o=['RD-DIAG v7-clean'];o.push('dv fr='+val(dockView,'frame',70)+' ics='+icsOf(dockView));o.push('pl fr='+val(platter,'frame',70));"
+          new3 = "function report(dockView,platter,userList,recentList,argSm,argSvc,ck){var o=['RD-DIAG v9-compact'];o.push('dv fr='+val(dockView,'frame',70)+' ics='+icsOf(dockView));o.push('pl fr='+val(platter,'frame',70));o.push('cmp='+ck+' pad='+val(dockView,'paddingEdgeInsets',90));"
+          assert old3 in s
+          s = s.replace(old3, new3, 1)
+          Path('recent_dock_v9.js').write_text(s)
+          PY
+          node --check recent_dock_v9.js
+          ! grep -q 'setInterval\|setTimeout' recent_dock_v9.js
+          echo "3d4e2aa48fca1cc8c8a3c7ef665eaccacf1ccc9067189e08479acc94d1385495  recent_dock_v9.js" | sha256sum -c -
+      - name: Upload script
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v2.0.14-duo recent_dock_v9.js --repo UImods/Cyanide-terminus --clobber
