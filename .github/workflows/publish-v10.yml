@@ -1,0 +1,51 @@
+name: Publish v10 spacing test script
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch v9 and make v10
+        run: |
+          curl -fsSL https://github.com/UImods/Cyanide-terminus/releases/download/v2.0.14-duo/recent_dock_v9.js -o recent_dock_v10.js
+          python3 - <<'PY'
+          from pathlib import Path
+          s = Path('recent_dock_v10.js').read_text()
+          old = """var ck=compactDock(dockView,userList,recentList);
+          relayoutDock(dockView,fdc,userList,recentList,platter);
+          if(responds(dockView,'updateMainPlatterMetrics'))msgM(dockView,'updateMainPlatterMetrics');
+          if(responds(dockView,'setNeedsLayout'))msgM(dockView,'setNeedsLayout');
+          if(responds(dockView,'layoutIfNeeded'))msgM(dockView,'layoutIfNeeded');
+          applied++;
+          report(dockView,platter,userList,recentList,sm,svc,ck);"""
+          new = """var ck=compactDock(dockView,userList,recentList);
+          relayoutDock(dockView,fdc,userList,recentList,platter);
+          var ck2=compactDock(dockView,userList,recentList);
+          var spU0=val(userList,'iconSpacing',20),spR0=val(recentList,'iconSpacing',20);
+          var lists2=[userList,recentList];
+          for(var li2=0;li2<lists2.length;li2++){var lv2=lists2[li2];if(!isPtr(lv2))continue;if(responds(lv2,'setNeedsLayout'))msgM(lv2,'setNeedsLayout');if(responds(lv2,'layoutIfNeeded'))msgM(lv2,'layoutIfNeeded');}
+          if(responds(dockView,'updateMainPlatterMetrics'))msgM(dockView,'updateMainPlatterMetrics');
+          if(responds(dockView,'setNeedsLayout'))msgM(dockView,'setNeedsLayout');
+          if(responds(dockView,'layoutIfNeeded'))msgM(dockView,'layoutIfNeeded');
+          applied++;
+          report(dockView,platter,userList,recentList,sm,svc,ck+'/'+ck2,spU0,spR0);"""
+          assert old in s
+          s = s.replace(old, new, 1)
+          old2 = "function report(dockView,platter,userList,recentList,argSm,argSvc,ck){var o=['RD-DIAG v9-compact'];o.push('dv fr='+val(dockView,'frame',70)+' ics='+icsOf(dockView));o.push('pl fr='+val(platter,'frame',70));o.push('cmp='+ck+' pad='+val(dockView,'paddingEdgeInsets',90));"
+          new2 = "function report(dockView,platter,userList,recentList,argSm,argSvc,ck,spU0,spR0){var o=['RD-DIAG v10-after'];o.push('dv fr='+val(dockView,'frame',70)+' ics='+icsOf(dockView));o.push('pl fr='+val(platter,'frame',70));o.push('cmp='+ck+' pad='+val(dockView,'paddingEdgeInsets',90));o.push('sp0 u='+spU0+' r='+spR0);"
+          assert old2 in s
+          s = s.replace(old2, new2, 1)
+          Path('recent_dock_v10.js').write_text(s)
+          PY
+          node --check recent_dock_v10.js
+          ! grep -q 'setInterval\|setTimeout' recent_dock_v10.js
+          echo "61fbd2ad4085b080279d27ce6a5fc93748d8570772a65cbf15f70bcc9a8e248f  recent_dock_v10.js" | sha256sum -c -
+      - name: Upload script
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v2.0.14-duo recent_dock_v10.js --repo UImods/Cyanide-terminus --clobber
