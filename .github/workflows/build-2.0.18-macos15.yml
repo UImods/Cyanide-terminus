@@ -1,0 +1,47 @@
+name: Build Cyanide 2.0.18 macOS 15
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Apply floating Dock max platter patches
+        run: |
+          python3 - <<'PY2'
+          import base64, gzip, pathlib, re, urllib.request
+          url = "https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/.github/workflows/build-2.0.17-macos15.yml"
+          old = urllib.request.urlopen(url, timeout=30).read().decode("utf-8")
+          m = re.search(r'b64 = "([^"]+)"', old)
+          if not m: raise SystemExit("old b64 not found")
+          pathlib.Path("/tmp/fd17.patch").write_bytes(gzip.decompress(base64.b64decode(m.group(1))))
+          b64 = urllib.request.urlopen("https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/fd18.b64", timeout=30).read().decode("utf-8").strip()
+          pathlib.Path("/tmp/fd18.patch").write_bytes(gzip.decompress(base64.b64decode(b64)))
+          PY2
+          git apply /tmp/fd17.patch
+          git apply /tmp/fd18.patch
+          grep -m1 "MARKETING_VERSION" Cyanide.xcodeproj/project.pbxproj
+          grep -c "maxPlatClass verify" Cyanide/tweaks/home_layout.m
+
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Build unsigned IPA
+        run: ./scripts/build.sh
+
+      - name: Publish IPA asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -l build/Cyanide-*.ipa
+          gh release upload v2.0.14-duo build/Cyanide-*.ipa --repo UImods/Cyanide-terminus --clobber
