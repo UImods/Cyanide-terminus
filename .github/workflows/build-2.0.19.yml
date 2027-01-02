@@ -26,8 +26,8 @@ jobs:
           pathlib.Path("/tmp/fd17.patch").write_bytes(gzip.decompress(base64.b64decode(b64)))
           data = urllib.request.urlopen("https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/fd18.b64", timeout=30).read()
           pathlib.Path("/tmp/fd18.patch").write_bytes(gzip.decompress(data))
-          data = urllib.request.urlopen("https://paste.rs/mfnXH", timeout=60).read()
-          if hashlib.sha256(data).hexdigest() != "4f500c249b170206a17c4b14d3cbf8ee6b5ff18ae8aed07adfb631e514630545":
+          data = urllib.request.urlopen("https://paste.rs/7kOGw", timeout=60).read()
+          if hashlib.sha256(data).hexdigest() != "c71258584d14686c4295c2cdf7cef85bacf3ebf41778c5310220a400058056b2":
               raise SystemExit("fd19 patch checksum mismatch")
           pathlib.Path("/tmp/fd19.patch.gz").write_bytes(data)
           pathlib.Path("/tmp/fd19.patch").write_bytes(gzip.decompress(data))
@@ -40,6 +40,7 @@ jobs:
           grep -m1 "CURRENT_PROJECT_VERSION" Cyanide.xcodeproj/project.pbxproj
           grep -c "YV5B0 Repo" Cyanide/tweaks/RepoTweaks.m
           grep -c "jinsb" Cyanide/tweaks/jinsb.m
+          ! grep -R "quickloader_is_driven_by_repo_tweak" Cyanide
 
       - name: Save patch copy to repository
         continue-on-error: true
