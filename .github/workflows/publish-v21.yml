@@ -1,0 +1,22 @@
+name: Publish recent_dock_v21
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Check script
+        run: |
+          node --check recent_dock_v21.js
+          sha256sum recent_dock_v21.js
+      - name: Upload script
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v2.0.14-duo recent_dock_v21.js --repo UImods/Cyanide-terminus --clobber
