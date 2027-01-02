@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 90
     steps:
       - name: Check out source
@@ -32,9 +32,9 @@ jobs:
           grep -m1 "MARKETING_VERSION" Cyanide.xcodeproj/project.pbxproj
           grep -c "maxPlatClass verify" Cyanide/tweaks/home_layout.m
 
-      - name: Select newest Xcode
+      - name: Select Xcode 27.1
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          sudo xcode-select -s /Applications/Xcode_27.1.app
           xcodebuild -version
 
       - name: Build unsigned IPA
