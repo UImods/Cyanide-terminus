@@ -1,0 +1,90 @@
+name: Build Cyanide 2.0.19 macOS 15
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Apply JINSB and YV5B0 patches
+        run: |
+          python3 - <<'PY2'
+          import base64, gzip, hashlib, pathlib, re, urllib.request
+          url = "https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/.github/workflows/build-2.0.17-macos15.yml"
+          old = urllib.request.urlopen(url, timeout=30).read().decode("utf-8")
+          m = re.search(r'b64\s*=\s*\((.*?)\)', old, re.S)
+          if not m: raise SystemExit("old b64 block not found")
+          b64 = "".join(re.findall(r'"([^"]*)"', m.group(1)))
+          pathlib.Path("/tmp/fd17.patch").write_bytes(gzip.decompress(base64.b64decode(b64)))
+          data = urllib.request.urlopen("https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/fd18.b64", timeout=30).read()
+          pathlib.Path("/tmp/fd18.patch").write_bytes(gzip.decompress(data))
+          data = urllib.request.urlopen("https://paste.rs/mfnXH", timeout=60).read()
+          if hashlib.sha256(data).hexdigest() != "4f500c249b170206a17c4b14d3cbf8ee6b5ff18ae8aed07adfb631e514630545":
+              raise SystemExit("fd19 patch checksum mismatch")
+          pathlib.Path("/tmp/fd19.patch.gz").write_bytes(data)
+          pathlib.Path("/tmp/fd19.patch").write_bytes(gzip.decompress(data))
+          PY2
+          sha256sum /tmp/fd19.patch
+          git apply /tmp/fd17.patch
+          git apply /tmp/fd18.patch
+          git apply /tmp/fd19.patch
+          grep -m1 "MARKETING_VERSION" Cyanide.xcodeproj/project.pbxproj
+          grep -m1 "CURRENT_PROJECT_VERSION" Cyanide.xcodeproj/project.pbxproj
+          grep -c "YV5B0 Repo" Cyanide/tweaks/RepoTweaks.m
+          grep -c "jinsb" Cyanide/tweaks/jinsb.m
+
+      - name: Save patch copy to repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY3'
+          import base64, json, os, urllib.request
+          data = base64.b64encode(open("/tmp/fd19.patch.gz", "rb").read()).decode()
+          req = urllib.request.Request(
+              "https://api.github.com/repos/UImods/Cyanide-terminus/contents/fd19.b64",
+              data=json.dumps({"message": "Save Cyanide 2.0.19 patch", "content": data, "branch": "main"}).encode(),
+              headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"], "Accept": "application/vnd.github+json", "Content-Type": "application/json"},
+              method="PUT")
+          try:
+              urllib.request.urlopen(req, timeout=30).read()
+              print("saved fd19.b64")
+          except Exception as exc:
+              print("could not save fd19.b64:", exc)
+          PY3
+
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Build unsigned IPA
+        run: ./scripts/build.sh
+
+      - name: Check IPA metadata
+        run: |
+          ls -l build/Cyanide-*.ipa
+          python3 - <<'PY4'
+          import plistlib, zipfile
+          ipa = "build/Cyanide-2.0.19.ipa"
+          with zipfile.ZipFile(ipa) as z:
+              app = [n for n in z.namelist() if n.startswith("Payload/") and n.endswith(".app/Info.plist")][0]
+              info = plistlib.loads(z.read(app))
+          assert info.get("CFBundleShortVersionString") == "2.0.19", info.get("CFBundleShortVersionString")
+          assert info.get("CFBundleVersion") == "2000019", info.get("CFBundleVersion")
+          print("IPA version OK:", info.get("CFBundleShortVersionString"), info.get("CFBundleVersion"))
+          PY4
+
+      - name: Publish IPA asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload v2.0.14-duo build/Cyanide-*.ipa --repo UImods/Cyanide-terminus --clobber
