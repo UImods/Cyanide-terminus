@@ -1,0 +1,123 @@
+name: Build Cyanide 2.0.17 macOS 15
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Apply floating Dock class max platter patch
+        run: |
+          python3 - <<'PY2'
+          import base64, gzip, pathlib
+          b64 = (
+          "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"
+          )
+          pathlib.Path('/tmp/fd.patch').write_bytes(gzip.decompress(base64.b64decode(b64)))
+          PY2
+          git apply /tmp/fd.patch
+          grep -n "FDOCK" Cyanide/tweaks/home_layout.m | head -3
+          grep -m1 "MARKETING_VERSION" Cyanide.xcodeproj/project.pbxproj
+
+      - name: Select newest Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Build unsigned IPA
+        run: ./scripts/build.sh
+
+      - name: Publish IPA asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          ls -l build/Cyanide-*.ipa
+          gh release upload v2.0.14-duo build/Cyanide-*.ipa --repo UImods/Cyanide-terminus --clobber
