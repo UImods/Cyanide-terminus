@@ -1,0 +1,20 @@
+name: Publish v18 test script
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch, check and upload v18
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/recent_dock_v18.js -o recent_dock_v18.js
+          node --check recent_dock_v18.js
+          sha256sum recent_dock_v18.js
+          gh release upload v2.0.14-duo recent_dock_v18.js --repo UImods/Cyanide-terminus --clobber
