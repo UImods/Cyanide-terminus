@@ -20,11 +20,12 @@ jobs:
           import base64, gzip, pathlib, re, urllib.request
           url = "https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/.github/workflows/build-2.0.17-macos15.yml"
           old = urllib.request.urlopen(url, timeout=30).read().decode("utf-8")
-          m = re.search(r'b64 = "([^"]+)"', old)
-          if not m: raise SystemExit("old b64 not found")
-          pathlib.Path("/tmp/fd17.patch").write_bytes(gzip.decompress(base64.b64decode(m.group(1))))
-          b64 = urllib.request.urlopen("https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/fd18.b64", timeout=30).read().decode("utf-8").strip()
-          pathlib.Path("/tmp/fd18.patch").write_bytes(gzip.decompress(base64.b64decode(b64)))
+          m = re.search(r'b64\s*=\s*\((.*?)\)', old, re.S)
+          if not m: raise SystemExit("old b64 block not found")
+          b64 = "".join(re.findall(r'"([^"]*)"', m.group(1)))
+          pathlib.Path("/tmp/fd17.patch").write_bytes(gzip.decompress(base64.b64decode(b64)))
+          data = urllib.request.urlopen("https://raw.githubusercontent.com/UImods/Cyanide-terminus/main/fd18.b64", timeout=30).read()
+          pathlib.Path("/tmp/fd18.patch").write_bytes(gzip.decompress(data))
           PY2
           git apply /tmp/fd17.patch
           git apply /tmp/fd18.patch
